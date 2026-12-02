@@ -18,6 +18,10 @@ from modules.universal_evaluator import evaluate_submission
 from modules.reports import evaluation_pdf
 from modules.rubrics import RUBRICS
 from modules.evaluator import evaluate_answer
+from modules.hardening.security import authenticate_with_throttle, enforce_session
+from modules.hardening.ai_controls import evaluate_for_user
+from modules.hardening.org_access import (list_org_members, list_org_rubrics, list_org_assessments,
+    list_org_evaluations, save_org_rubric, save_org_assessment)
 from modules.database import (
     initialize_database,
     create_candidate,
@@ -54,6 +58,8 @@ if "user" not in st.session_state:
 if not st.session_state.user:
     st.markdown("# INTERVISION INTELLIGENCE")
     st.caption("A universal platform for structured answer assessment and interview practice.")
+    if st.session_state.get("_auth_notice"):
+        st.warning(st.session_state.pop("_auth_notice"))
     login_tab, register_tab = st.tabs(["Sign in", "Create account"])
     with login_tab:
         with st.form("login_form"):
@@ -61,7 +67,7 @@ if not st.session_state.user:
             login_password = st.text_input("Password", type="password")
             login_submit = st.form_submit_button("Sign in", use_container_width=True)
         if login_submit:
-            user = authenticate(DATABASE_PATH, login_email, login_password)
+            user, login_error = authenticate_with_throttle(DATABASE_PATH, login_email, login_password, authenticate)
             if user:
                 record_event(DATABASE_PATH, user["id"], "login", "Signed in")
                 st.session_state.user = user
@@ -69,7 +75,7 @@ if not st.session_state.user:
                 st.rerun()
             else:
                 record_event(DATABASE_PATH, None, "login_failed", "Failed sign-in attempt")
-                st.error("Email or password is incorrect.")
+                st.error(login_error or "Email or password is incorrect.")
     with register_tab:
         with st.form("register_form"):
             reg_name = st.text_input("Your name")
@@ -90,6 +96,8 @@ if not st.session_state.user:
     st.stop()
 
 current_user = st.session_state.user
+if not enforce_session(st, DATABASE_PATH, get_user):
+    st.stop()
 
 # ============================================================
 # SESSION STATE
@@ -1269,8 +1277,8 @@ elif st.session_state.page == "universal":
     org_map = {o["name"]: o for o in orgs}
     org_choice = st.selectbox("Save to workspace", ["Personal workspace"] + list(org_map))
     active_org = org_map.get(org_choice)
-    custom_rubrics = list_custom_rubrics(DATABASE_PATH, active_org["id"]) if active_org else []
-    saved_assessments = list_organization_assessments(DATABASE_PATH, active_org["id"]) if active_org else []
+    custom_rubrics = list_org_rubrics(DATABASE_PATH, active_org["id"], current_user["id"], list_custom_rubrics) if active_org else []
+    saved_assessments = list_org_assessments(DATABASE_PATH, active_org["id"], current_user["id"], list_organization_assessments) if active_org else []
     selected_assessment = None
     if saved_assessments:
         assessment_labels = {f"{a['title']} ({a['evaluation_type']})": a for a in saved_assessments}
@@ -1298,7 +1306,7 @@ elif st.session_state.page == "universal":
                 override = next((r for r in custom_rubrics if r['id']==rubric_id), None)
                 evaluation_type = "custom"
             with st.spinner("Evaluating your submission. This can take a little while if the AI provider is busy..."):
-                result = evaluate_submission(prompt=prompt, response_text=response_text,
+                result = evaluate_for_user(DATABASE_PATH, current_user["id"], evaluate_submission, prompt=prompt, response_text=response_text,
                     evaluation_type=evaluation_type, reference_answer=reference,
                     rubric_instructions=f"Expected level: {assessment_level}. {extra}", rubric_override=override)
             if result.get("status") != "completed":
@@ -1423,9 +1431,9 @@ elif st.session_state.page == "organization":
             org_choice=st.selectbox("Workspace",orgs,format_func=lambda o:f"{o['name']} ({o['role']})")
             st.write(f"**Invite code:** `{org_choice['invite_code']}`")
             st.markdown("#### Members")
-            member_rows=organization_members(DATABASE_PATH,org_choice['id'])
+            member_rows=list_org_members(DATABASE_PATH,org_choice['id'],current_user['id'],organization_members)
             st.dataframe(pd.DataFrame(member_rows),use_container_width=True,hide_index=True)
-            shared_snapshot=list_evaluations(DATABASE_PATH,org_id=org_choice['id'],limit=300)
+            shared_snapshot=list_org_evaluations(DATABASE_PATH,org_choice['id'],current_user['id'],list_evaluations,limit=300)
             if shared_snapshot:
                 avg_org=sum(float(r['overall_score']) for r in shared_snapshot)/len(shared_snapshot)
                 m1,m2,m3=st.columns(3); m1.metric("Members",len(member_rows)); m2.metric("Shared evaluations",len(shared_snapshot)); m3.metric("Average score",f"{avg_org:.1f}/100")
@@ -1442,7 +1450,7 @@ elif st.session_state.page == "organization":
                     else:
                         base=100//len(names); weights={n:base for n in names}; weights[names[-1]]+=100-sum(weights.values())
                         try:
-                            save_custom_rubric(DATABASE_PATH,org_choice['id'],current_user['id'],rubric_name,weights,rubric_guidance)
+                            save_org_rubric(DATABASE_PATH,org_choice['id'],current_user['id'],save_custom_rubric,rubric_name,weights,rubric_guidance)
                             record_event(DATABASE_PATH,current_user['id'],'rubric_saved',rubric_name)
                             st.success("Custom rubric saved. It is available in the Universal Evaluator for this organization.")
                         except ValueError as exc: st.error(str(exc))
@@ -1455,14 +1463,14 @@ elif st.session_state.page == "organization":
                 assessment_submit=st.form_submit_button("Save reusable assessment")
             if assessment_submit:
                 try:
-                    save_organization_assessment(DATABASE_PATH,org_choice['id'],current_user['id'],assessment_title,assessment_type,assessment_prompt,assessment_reference)
+                    save_org_assessment(DATABASE_PATH,org_choice['id'],current_user['id'],save_organization_assessment,assessment_title,assessment_type,assessment_prompt,assessment_reference)
                     record_event(DATABASE_PATH,current_user['id'],'assessment_saved',assessment_title)
                     st.success("Reusable assessment saved.")
                 except ValueError as exc: st.error(str(exc))
-            assessment_rows=list_organization_assessments(DATABASE_PATH,org_choice['id'])
+            assessment_rows=list_org_assessments(DATABASE_PATH,org_choice['id'],current_user['id'],list_organization_assessments)
             if assessment_rows:
                 st.dataframe(pd.DataFrame([{'Title':a['title'],'Type':a['evaluation_type'],'Created':a['created_at']} for a in assessment_rows]),use_container_width=True,hide_index=True)
-            org_rows=list_evaluations(DATABASE_PATH,org_id=org_choice['id'],limit=300)
+            org_rows=list_org_evaluations(DATABASE_PATH,org_choice['id'],current_user['id'],list_evaluations,limit=300)
             st.markdown("#### Shared assessment results")
             if org_rows:
                 st.dataframe(pd.DataFrame([{'ID':r['id'],'Owner ID':r['owner_id'],'Date':r['created_at'],'Type':r['evaluation_type'],'Score':r['overall_score']} for r in org_rows]),use_container_width=True,hide_index=True)
@@ -1504,5 +1512,8 @@ elif st.session_state.page == "security":
 elif st.session_state.page == "integrations":
     from views.integrations import render
     render(current_user)
+elif st.session_state.page == "database_backup":
+    from views.system_backup import render
+    render(current_user, DATABASE_PATH)
 
 render_footer(DATABASE_PATH)

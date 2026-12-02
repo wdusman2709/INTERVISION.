@@ -13,7 +13,9 @@ NAVIGATION = [
     ("analytics", "Performance Intelligence", "📊"), ("learning_center", "Learning Center", "🎓"),
     ("history", "Evaluation History", "🕘"), ("reports", "Reports", "📄"),
     ("organization", "Organization", "👥"), ("security", "Security & Audit", "🛡️"),
-    ("integrations", "API & Integrations", "🔌"), ("account", "Settings", "⚙️"),
+    ("integrations", "API & Integrations", "🔌"),
+    ("database_backup", "Database Backup", "💾"),
+    ("account", "Settings", "⚙️"),
 ]
 SECONDARY_NAV_START = "organization"
 # Interview flow sub-pages highlight the "Mock Interview" nav item.
