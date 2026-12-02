@@ -1,0 +1,27 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+:root{
+  --iv-bg:#050d1b; --iv-bg2:#071326; --iv-panel:#0d1c33; --iv-panel2:#10223d; --iv-border:#203b62;
+  --iv-ink:#edf4ff; --iv-muted:#93a8c6; --iv-blue:#268cff; --iv-cyan:#22d3ee; --iv-violet:#8b5cf6;
+  --iv-green:#22c55e; --iv-amber:#f59e0b; --iv-red:#ef4444; --iv-radius:14px;
+}
+html,body,.stApp{font-family:'Inter','Segoe UI',system-ui,sans-serif}
+.stApp{background:radial-gradient(ellipse at 78% 0%,#102c55 0%,var(--iv-bg2) 46%,var(--iv-bg) 100%);color:var(--iv-ink)}
+[data-testid="stHeader"]{background:transparent}
+#MainMenu,footer{visibility:hidden}
+.block-container{max-width:1500px;padding:1.2rem 2rem 4.5rem}
+h1,h2,h3,h4{color:var(--iv-ink)!important;font-weight:700!important;letter-spacing:-.3px}
+p,label,li,.stCaption,[data-testid="stCaptionContainer"]{color:var(--iv-muted)}
+strong,b{color:var(--iv-ink)}
+.iv-muted{color:var(--iv-muted);font-size:.85rem}
+hr{border-color:var(--iv-border)}
+a{color:var(--iv-cyan)}
+:focus-visible{outline:2px solid var(--iv-cyan)!important;outline-offset:2px}
+/* Legacy classes used by the original interview pages, now dark */
+.hero{background:linear-gradient(135deg,#0f2a57,#1b3a8a 55%,#3b5bdb);padding:40px 28px;border-radius:20px;color:#fff;text-align:center;border:1px solid var(--iv-border);margin-bottom:24px}
+.hero-title{color:#fff!important;font-size:clamp(30px,5vw,48px);font-weight:800;margin:8px 0}
+.hero-subtitle{color:#d6e4ff!important;max-width:680px;margin:0 auto}
+.eyebrow,.section-label,.question-label{color:var(--iv-cyan);font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase}
+.info-card,.question-card{background:linear-gradient(135deg,var(--iv-panel2),var(--iv-panel));border:1px solid var(--iv-border);border-radius:var(--iv-radius);padding:22px;margin:12px 0}
+.info-card-title{color:var(--iv-ink);font-weight:700;font-size:17px}
+.info-card-description{color:var(--iv-muted);font-size:14px;line-height:1.6}
+.question-text{color:var(--iv-ink);font-weight:600;font-size:21px;line-height:1.5}
