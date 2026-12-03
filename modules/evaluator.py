@@ -29,6 +29,75 @@ def _get_gemini_client():
     return genai.Client(api_key=api_key)
 
 
+def _generate_with_fallback(client, prompt):
+    """Generate an evaluation, switching models after transient failures."""
+    import os
+
+    primary = os.getenv(
+        "INTERVISION_GEMINI_MODEL", "gemini-3.5-flash-lite"
+    ).strip()
+    fallback = os.getenv(
+        "INTERVISION_GEMINI_FALLBACK_MODEL", "gemini-3.8-flash"
+    ).strip()
+
+    models = list(dict.fromkeys(
+        model for model in (primary, fallback) if model
+    ))
+    if not models:
+        raise RuntimeError("No Gemini model is configured.")
+
+    last_error = None
+
+    for index, model in enumerate(models):
+        try:
+            response = client.models.generate_content(
+                model=model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=EVALUATION_SCHEMA,
+                    temperature=0.1
+                )
+            )
+            if not response or not getattr(response, "text", None):
+                raise RuntimeError(
+                    f"Gemini model {model} returned an empty response."
+                )
+            return response
+
+        except Exception as exc:
+            last_error = exc
+            message = (
+                type(exc).__name__ + " " + str(exc)
+            ).upper()
+
+            transient = any(code in message for code in (
+                "408", "429", "500", "502", "503", "504",
+                "RESOURCE_EXHAUSTED", "UNAVAILABLE",
+                "SERVICE_UNAVAILABLE", "TIMEOUT",
+                "TIMED OUT", "INTERNAL"
+            ))
+            model_missing = (
+                "404" in message or "NOT_FOUND" in message
+            )
+
+            if index < len(models) - 1 and (
+                transient or model_missing
+            ):
+                continue
+
+            if index == len(models) - 1 and len(models) > 1:
+                raise RuntimeError(
+                    "Gemini evaluation failed on all configured "
+                    f"models ({', '.join(models)}). "
+                    f"Last error: {exc}"
+                ) from exc
+
+            raise
+
+    raise last_error or RuntimeError("Gemini evaluation failed.")
+
+
 # ---------------------------------------------------------
 # Structured Output Schema
 # ---------------------------------------------------------
@@ -264,18 +333,7 @@ Return ONLY valid JSON matching the requested schema.
     try:
 
         client = _get_gemini_client()
-        response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                response_schema=EVALUATION_SCHEMA,
-                temperature=0.1
-            )
-        )
-
-        if not response or not getattr(response, "text", None):
-            raise RuntimeError("Gemini returned an empty response.")
+        response = _generate_with_fallback(client, prompt)
         result = json.loads(response.text)
 
         required_scores = ("relevance", "correctness", "completeness", "clarity", "depth", "concept_coverage")
