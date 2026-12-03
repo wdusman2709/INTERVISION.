@@ -1,9 +1,16 @@
-from pathlib import Path
-import shutil
+"""Create a verified SQLite online backup."""
 from config.settings import DATABASE_PATH
+from modules.hardening.database import create_backup
+
 
 def backup():
-    if not DATABASE_PATH.exists(): raise SystemExit("Database does not exist yet.")
-    target=DATABASE_PATH.with_name(DATABASE_PATH.stem+"_backup"+DATABASE_PATH.suffix)
-    shutil.copy2(DATABASE_PATH,target); print(target)
-if __name__=="__main__": backup()
+    if not DATABASE_PATH.exists():
+        raise SystemExit("Database does not exist yet.")
+
+    target = create_backup(DATABASE_PATH)
+    print(target)
+    return target
+
+
+if __name__ == "__main__":
+    backup()

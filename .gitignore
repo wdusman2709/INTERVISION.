@@ -15,7 +15,9 @@ venv/
 *.pem
 *.key
 *.pre_*_backup
+*.pre_hardening_*.bak
 app_backup.py
 *_backup.py
+!views/system_backup.py
 *.zip
 project-backups/

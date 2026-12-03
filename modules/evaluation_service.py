@@ -3,11 +3,12 @@ uses this so scoring is never re-implemented."""
 from integrations.provider_manager import get_provider
 from modules.evaluation_repository import save_evaluation
 from modules.audit import record_event
+from modules.hardening.ai_controls import evaluate_for_user
 
 def run_and_save(db_path, user, *, prompt, response_text, evaluation_type, source_type,
                  source_id=None, reference_answer="", rubric_instructions="", org_id=None, provider="gemini"):
     """Returns (result, evaluation_id). evaluation_id is None unless a completed result was saved."""
-    result = get_provider(provider)(prompt=prompt, response_text=response_text, evaluation_type=evaluation_type,
+    result = evaluate_for_user(db_path, user["id"], get_provider(provider), prompt=prompt, response_text=response_text, evaluation_type=evaluation_type,
                                     reference_answer=reference_answer, rubric_instructions=rubric_instructions)
     if result.get("status") != "completed":
         return result, None
