@@ -1,38 +1,22 @@
-/* Welcome */
-.iv-welcome h1{font-size:2rem;margin:0}
-.iv-welcome p{margin:.2rem 0 0;font-size:1.05rem}
-.iv-tagline{color:#dbe8ff;font-weight:600;font-size:1.05rem;text-align:right;padding-top:.6rem}
+/* Overview */
+.iv-welcome h1{font-size:2rem;margin:0}.iv-welcome p{margin:.2rem 0 0;font-size:1.05rem}
+.iv-tagline{color:var(--iv-secondary);font-weight:650;font-size:1.02rem;text-align:right;padding-top:.6rem}
 /* KPI cards */
-.iv-stat{display:flex;gap:16px;align-items:center;padding:18px;border-radius:var(--iv-radius);border:1px solid var(--iv-border);background:linear-gradient(135deg,#142b50,#0f2140);min-height:112px}
-.iv-stat-icon{width:56px;height:56px;border-radius:14px;display:grid;place-items:center;font-size:1.7rem;flex:none}
-.iv-tone-blue .iv-stat-icon{background:rgba(38,140,255,.2)}.iv-tone-green .iv-stat-icon{background:rgba(34,197,94,.2)}
-.iv-tone-cyan .iv-stat-icon{background:rgba(34,211,238,.2)}.iv-tone-violet .iv-stat-icon{background:rgba(139,92,246,.25)}
-.iv-stat-label{color:var(--iv-muted);font-size:.88rem}
-.iv-stat-value{color:var(--iv-ink);font-size:2rem;font-weight:800;line-height:1.1}.iv-stat-value small{font-size:1rem;font-weight:500;color:var(--iv-muted)}
-.iv-delta{font-size:.85rem;font-weight:600}.iv-delta.up{color:var(--iv-green)}.iv-delta.down{color:var(--iv-red)}
-.iv-stat-sub{color:var(--iv-muted);font-size:.82rem}
-/* Panels */
-[class*="st-key-panel_"]{padding:.4rem .6rem}
-.iv-panel-title{color:var(--iv-ink);font-weight:700;font-size:1.1rem;margin-bottom:.4rem}
-/* Insights */
-.iv-insight{border-radius:12px;padding:12px 14px;margin:8px 0;border:1px solid var(--iv-border);background:rgba(16,34,61,.8)}
-.iv-insight b{display:block;margin-bottom:2px}
-.iv-insight.strength b{color:#4ade80}.iv-insight.focus b{color:var(--iv-amber)}.iv-insight.next b{color:#7cb7ff}
-.iv-insight span{color:var(--iv-muted);font-size:.9rem}
+.iv-stat{display:flex;gap:16px;align-items:center;padding:18px;border-radius:var(--iv-radius);border:1px solid var(--iv-border);background:linear-gradient(135deg,var(--iv-panel2),var(--iv-panel));min-height:112px;box-shadow:0 8px 24px var(--iv-shadow)}
+.iv-stat-icon{width:52px;height:52px;border-radius:15px;display:grid;place-items:center;font-size:1.55rem;flex:none;background:color-mix(in srgb,var(--iv-primary) 13%,var(--iv-panel))}
+.iv-tone-blue .iv-stat-icon,.iv-tone-cyan .iv-stat-icon{background:color-mix(in srgb,var(--iv-secondary) 15%,var(--iv-panel))}
+.iv-tone-green .iv-stat-icon{background:color-mix(in srgb,var(--iv-green) 14%,var(--iv-panel))}.iv-tone-violet .iv-stat-icon{background:color-mix(in srgb,var(--iv-primary) 17%,var(--iv-panel))}
+.iv-stat-label{color:var(--iv-muted);font-size:.88rem}.iv-stat-value{color:var(--iv-ink);font-size:2rem;font-weight:800;line-height:1.1}.iv-stat-value small{font-size:1rem;font-weight:500;color:var(--iv-muted)}
+.iv-delta{font-size:.85rem;font-weight:650}.iv-delta.up{color:var(--iv-green)}.iv-delta.down{color:var(--iv-red)}.iv-stat-sub{color:var(--iv-muted);font-size:.82rem}
+/* Panels and insights */
+[class*="st-key-panel_"]{padding:.4rem .6rem}.iv-panel-title{color:var(--iv-ink);font-weight:700;font-size:1.1rem;margin-bottom:.4rem}
+.iv-insight{border-radius:12px;padding:12px 14px;margin:8px 0;border:1px solid var(--iv-border);background:var(--iv-panel)}
+.iv-insight b{display:block;margin-bottom:2px}.iv-insight.strength b{color:var(--iv-green)}.iv-insight.focus b{color:var(--iv-amber)}.iv-insight.next b{color:var(--iv-primary)}.iv-insight span{color:var(--iv-muted);font-size:.9rem}
 /* Quick actions */
-[class*="st-key-qa_"] button{min-height:78px;justify-content:flex-start!important;text-align:left;border-radius:12px;color:#fff!important;border:1px solid rgba(255,255,255,.12)!important}
-[class*="st-key-qa_"] button p{margin:0;line-height:1.35;font-size:.82rem;color:#d6e4ff}
-[class*="st-key-qa_"] button p strong{font-size:.98rem;color:#fff}
-.st-key-qa_universal button{background:linear-gradient(120deg,#2d3a9e,#4636b5)!important}
-.st-key-qa_assess button{background:linear-gradient(120deg,#0f6b5c,#12806e)!important}
-.st-key-qa_code button{background:linear-gradient(120deg,#1a56b8,#1e72d6)!important}
-.st-key-qa_interview button{background:linear-gradient(120deg,#8a2a6b,#a8327c)!important}
-.st-key-qa_progress button{background:linear-gradient(120deg,#12744f,#169a64)!important}
-.st-key-qa_learning button{background:linear-gradient(120deg,#a3540d,#c26a10)!important}
+[class*="st-key-qa_"] button{min-height:78px;justify-content:flex-start!important;text-align:left;border-radius:12px;color:var(--iv-ink)!important;border:1px solid var(--iv-border)!important;background:var(--iv-panel2)!important}
+[class*="st-key-qa_"] button p{margin:0;line-height:1.35;font-size:.82rem;color:var(--iv-muted)}[class*="st-key-qa_"] button p strong{font-size:.98rem;color:var(--iv-ink)}
+.st-key-qa_universal button,.st-key-qa_assess button,.st-key-qa_code button,.st-key-qa_interview button,.st-key-qa_progress button,.st-key-qa_learning button{background:linear-gradient(120deg,color-mix(in srgb,var(--iv-primary) 20%,var(--iv-panel)),var(--iv-panel))!important}
 /* Activity + capabilities */
-.iv-act{display:flex;gap:12px;align-items:center;padding:8px 0}
-.iv-act-ico{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(34,197,94,.2);flex:none}
+.iv-act{display:flex;gap:12px;align-items:center;padding:8px 0}.iv-act-ico{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--iv-primary) 15%,var(--iv-panel));flex:none}
 .iv-act b{display:block;color:var(--iv-ink);font-size:.92rem}.iv-act span{color:var(--iv-muted);font-size:.8rem}
-.iv-cap{display:flex;gap:10px;align-items:baseline;padding:3px 0;font-size:.88rem;color:var(--iv-ink)}
-.iv-cap i{font-style:normal}.iv-cap small{color:var(--iv-muted);margin-left:auto;text-align:right}
-.iv-cap.off i{color:var(--iv-amber)}.iv-cap.on i{color:var(--iv-green)}
+.iv-cap{display:flex;gap:10px;align-items:baseline;padding:3px 0;font-size:.88rem;color:var(--iv-ink)}.iv-cap i{font-style:normal}.iv-cap small{color:var(--iv-muted);margin-left:auto;text-align:right}.iv-cap.off i{color:var(--iv-amber)}.iv-cap.on i{color:var(--iv-green)}

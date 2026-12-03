@@ -1,7 +1,7 @@
 # INTERVISION Intelligence
 
 AI-powered interview preparation, assessment and performance-intelligence platform
-(Python · Streamlit · Google Gemini · SQLite · Pandas · Plotly). Version 1.1.0.
+(Python · Streamlit · Google Gemini · SQLite · Pandas · Plotly). Version 1.2.0.
 
 ## Quick start
 ```bash
@@ -37,6 +37,12 @@ after UI changes.
 | `modules/` | Business logic. `universal_evaluator.py` is the single scoring engine; `evaluation_service.py` is the one evaluate→save→audit path |
 | `database/` | `migrate.py` + `migrations/NNN_*.sql`, `seed.py` |
 | `api/`, `integrations/` | Optional FastAPI service and provider abstraction |
+
+## Appearance and accessibility
+The Titanium & Aurora interface includes dark and light appearances. Use the **Light appearance** switch in the sidebar;
+the selection is session-local and independent of the operating-system theme. Both modes share the same page structure,
+with coordinated chart colours, responsive layouts, visible keyboard focus, and reduced-motion support. The original
+application flows, Gemini evaluation path, and SQLite schema/migration strategy are retained.
 
 ## Navigation and responsiveness
 Sidebar (expanded by default) is generated from `config/constants.py::NAVIGATION`. Below 768 px a "Go to" selector

@@ -21,3 +21,20 @@ app_backup.py
 !views/system_backup.py
 *.zip
 project-backups/
+
+# Local pre-redesign app snapshot
+backup.app.py
+
+# INTERVISION LOCAL FILES
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.env
+.streamlit/secrets.toml
+data/*.db

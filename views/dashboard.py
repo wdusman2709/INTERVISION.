@@ -69,12 +69,12 @@ def render(user):
     with c_qa.container(border=True, key="panel_qa"):
         st.markdown('<div class="iv-panel-title">⚡ Quick actions</div>', unsafe_allow_html=True)
         actions = [("qa_universal", "🧩", "Universal Evaluator", "Evaluate any submission", "universal"),
-                   ("qa_assess", "📋", "Start Assessment", "Take a test or create one", "assessments"),
+                   ("qa_mock", "🎙️", "Mock Interview", "Practice interview responses", "profile"),
                    ("qa_code", "💻", "Coding Lab", "Practice coding skills", "coding_lab"),
-                   ("qa_interview", "🎙️", "AI Interview", "Get interview ready", "interview_studio"),
                    ("qa_progress", "📊", "View Progress", "Track your improvement", "analytics"),
-                   ("qa_learning", "🎓", "Learning Plan", "Get a personalised plan", "learning_center")]
-        for i in range(0, 6, 3):
+                   ("qa_learning", "🎓", "Learning Plan", "Get a personalised plan", "learning_center"),
+                   ("qa_reports", "📄", "View Reports", "Review your performance reports", "reports")]
+        for i in range(0, len(actions), 3):
             for col, (key, icon, title, sub, page) in zip(st.columns(3), actions[i:i + 3]):
                 with col.container(key=key):
                     if st.button(f"**{title}**  \n{sub}", icon=icon, key=f"btn_{key}", use_container_width=True):

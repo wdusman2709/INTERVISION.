@@ -15,7 +15,7 @@ def gemini_configured():
     return bool(_api_key())
 
 def capabilities(db_path):
-    """List of (name, ready, note) shown on the dashboard and Integrations page."""
+    """List of (name, ready, note) shown in platform diagnostics."""
     api_ready = importlib.util.find_spec("fastapi") is not None
     return [
         ("Universal Evaluation Engine", True, "5 rubrics + organization rubrics"),

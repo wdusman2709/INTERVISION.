@@ -23,4 +23,4 @@ def render_result(result, eid=None):
 
 def render_failure(result):
     st.error(result.get("error", "The evaluation could not be completed."))
-    st.caption("Nothing was saved. Check the Gemini key under Settings → API & Integrations, then try again.")
+    st.caption("Nothing was saved. Check the Gemini key under Settings → AI configuration, then try again.")

@@ -29,4 +29,4 @@ def render(user):
         st.markdown("**Suggested next steps**")
         for step, _n in plan["next_steps"]: st.markdown(f"- {step}")
         if not plan["next_steps"]: st.caption("No next steps recorded yet.")
-        if st.button("Practise in Interview Studio", key="learn_practice", type="primary"): go("interview_studio")
+        if st.button("Practise in Mock Interview", key="learn_practice", type="primary"): go("profile")

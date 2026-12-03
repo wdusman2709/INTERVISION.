@@ -51,25 +51,47 @@ from components.footer import render_footer
 initialize_all(DATABASE_PATH)   # legacy tables + accounts + evaluations + audit + assessments + SQL migrations
 load_theme()                    # one dark theme for login and every page
 
-# Authentication gate: existing interview and assessment data stays in the same database.
-if "user" not in st.session_state:
-    st.session_state.user = None
+# Persistent authentication: browser cookie contains a random bearer token; only its
+# SHA-256 hash is stored in SQLite. The database remains the source of truth.
+import extra_streamlit_components as stx
+from datetime import datetime, timedelta
+from modules.persistent_sessions import (
+    COOKIE_NAME, issue_session, resolve_session, revoke_session, initialize_sessions
+)
+initialize_sessions(DATABASE_PATH)
+cookie_manager = stx.CookieManager(key="intervision_cookie_manager")
+browser_token = cookie_manager.get(COOKIE_NAME)
 
-if not st.session_state.user:
-    st.markdown("# INTERVISION INTELLIGENCE")
-    st.caption("A universal platform for structured answer assessment and interview practice.")
+if not st.session_state.get("user") and browser_token:
+    restored_user = resolve_session(DATABASE_PATH, browser_token, get_user)
+    if restored_user:
+        st.session_state.user = restored_user
+        st.session_state.page = st.session_state.get("page", "home")
+
+if not st.session_state.get("user"):
+    st.markdown("""
+    <div class="iv-auth-shell">
+      <div class="iv-auth-brand"><div class="iv-auth-mark">◈</div>
+        <div><div class="iv-auth-word">INTERVISION</div><div class="iv-auth-sub">INTELLIGENCE PLATFORM</div></div>
+      </div>
+      <div class="iv-auth-heading">Think clearly. Perform confidently.</div>
+      <div class="iv-auth-description">Your workspace for AI-powered evaluation, skill development and performance intelligence.</div>
+    </div>
+    """, unsafe_allow_html=True)
     if st.session_state.get("_auth_notice"):
         st.warning(st.session_state.pop("_auth_notice"))
     login_tab, register_tab = st.tabs(["Sign in", "Create account"])
     with login_tab:
-        with st.form("login_form"):
-            login_email = st.text_input("Email address")
-            login_password = st.text_input("Password", type="password")
-            login_submit = st.form_submit_button("Sign in", use_container_width=True)
+        with st.form("login_form", clear_on_submit=False):
+            login_email = st.text_input("Email address", key="login_email", placeholder="you@example.com")
+            login_password = st.text_input("Password", type="password", key="login_password", placeholder="Enter your password")
+            login_submit = st.form_submit_button("Sign in", use_container_width=True, type="primary")
         if login_submit:
             user, login_error = authenticate_with_throttle(DATABASE_PATH, login_email, login_password, authenticate)
             if user:
                 record_event(DATABASE_PATH, user["id"], "login", "Signed in")
+                token = issue_session(DATABASE_PATH, user["id"])
+                cookie_manager.set(COOKIE_NAME, token, expires_at=datetime.now() + timedelta(days=14))
                 st.session_state.user = user
                 st.session_state.page = "home"
                 st.rerun()
@@ -77,12 +99,12 @@ if not st.session_state.user:
                 record_event(DATABASE_PATH, None, "login_failed", "Failed sign-in attempt")
                 st.error(login_error or "Email or password is incorrect.")
     with register_tab:
-        with st.form("register_form"):
-            reg_name = st.text_input("Your name")
-            reg_email = st.text_input("Email address", key="reg_email")
+        with st.form("register_form", clear_on_submit=True):
+            reg_name = st.text_input("Your name", key="reg_name", placeholder="Your full name")
+            reg_email = st.text_input("Email address", key="reg_email", placeholder="you@example.com")
             reg_password = st.text_input("Password (at least 10 characters)", type="password", key="reg_password")
-            reg_confirm = st.text_input("Confirm password", type="password")
-            reg_submit = st.form_submit_button("Create account", use_container_width=True)
+            reg_confirm = st.text_input("Confirm password", type="password", key="reg_confirm")
+            reg_submit = st.form_submit_button("Create account", use_container_width=True, type="primary")
         if reg_submit:
             if reg_password != reg_confirm:
                 st.error("Passwords do not match.")
@@ -90,14 +112,22 @@ if not st.session_state.user:
                 try:
                     new_id = create_user(DATABASE_PATH, reg_email, reg_name, reg_password)
                     record_event(DATABASE_PATH, new_id, "register", "Account created")
-                    st.success("Account created. Sign in to continue.")
+                    st.success("Account created. Your details have been cleared; sign in to continue.")
                 except ValueError as exc:
                     st.error(str(exc))
     st.stop()
 
-current_user = st.session_state.user
-if not enforce_session(st, DATABASE_PATH, get_user):
+current_user = get_user(DATABASE_PATH, st.session_state.user.get("id")) if st.session_state.get("user") else None
+if not current_user and browser_token:
+    current_user = resolve_session(DATABASE_PATH, browser_token, get_user)
+if not current_user:
+    st.session_state.pop("user", None)
     st.stop()
+st.session_state.user = current_user
+
+# Redirect bookmarks/session state for removed user-facing modules.
+if st.session_state.get("page") in {"assessments", "interview_studio", "integrations"}:
+    st.session_state.page = "home"
 
 # ============================================================
 # SESSION STATE
@@ -141,7 +171,7 @@ def show_page_header(eyebrow, title, description):
         <div style="margin-bottom: 24px;">
             <div class="section-label">{html.escape(str(eyebrow))}</div>
             <h1 style="margin-bottom: 8px;">{html.escape(str(title))}</h1>
-            <p style="color: #93a8c6; margin-top: 0;">
+            <p style="color: var(--iv-muted); margin-top: 0;">
                 {html.escape(str(description))}
             </p>
         </div>
@@ -1354,41 +1384,150 @@ elif st.session_state.page == "universal":
 # ============================================================
 elif st.session_state.page == "history":
     st.title("Evaluation history")
-    rows=list_evaluations(DATABASE_PATH,owner_id=current_user["id"],limit=300)
+    st.caption("Review every saved evaluation, revisit the complete feedback, inspect the original Gemini JSON, and compare attempts.")
+    rows = list_evaluations(DATABASE_PATH, owner_id=current_user["id"], limit=300)
     if not rows:
         st.info("Your completed evaluations will appear here.")
     else:
-        df=pd.DataFrame([{"ID":r['id'],"Date":r['created_at'],"Type":r['evaluation_type'],"Score":r['overall_score'],"Task":r['prompt'][:100]} for r in rows])
-        st.dataframe(df,use_container_width=True,hide_index=True)
-        selected=st.selectbox("Open an evaluation",[r['id'] for r in rows])
-        row=next(r for r in rows if r['id']==selected)
-        result=json.loads(row['result_json'])
-        st.metric("Overall score",f"{row['overall_score']:.1f}/100")
-        st.write("**Task:**",row['prompt']); st.write("**Submission:**",row['response_text'])
-        st.json(result)
+        df = pd.DataFrame([
+            {
+                "ID": r["id"],
+                "Date": r["created_at"],
+                "Type": r["evaluation_type"],
+                "Score": r["overall_score"],
+                "Task": (r["prompt"] or "")[:100],
+            }
+            for r in rows
+        ])
+        st.dataframe(df, use_container_width=True, hide_index=True)
+
+        selected = st.selectbox("Open an evaluation", [r["id"] for r in rows], key="history_selected_evaluation")
+        row = next(r for r in rows if r["id"] == selected)
+        try:
+            result = json.loads(row["result_json"])
+            if not isinstance(result, dict):
+                result = {"evaluation_result": result}
+        except (TypeError, json.JSONDecodeError) as exc:
+            result = {}
+            st.error(f"The saved evaluation JSON could not be parsed: {exc}")
+
+        st.divider()
+        st.subheader(f"Evaluation #{row['id']}")
+        st.metric("Overall score", f"{float(row['overall_score']):.1f}/100")
+        st.caption(
+            f"Type: {row.get('evaluation_type', '—')} · "
+            f"Date: {row.get('created_at', '—')} · "
+            f"Rubric: {result.get('rubric_label', '—')} · "
+            f"Model: {result.get('model_used', '—')}"
+        )
+        st.markdown("#### Task / prompt")
+        st.write(row.get("prompt") or "No task prompt was saved.")
+        with st.expander("View submitted response", expanded=False):
+            st.write(row.get("response_text") or "No submitted response was saved.")
+
+        dimensions = result.get("dimensions") or {}
+        weights = result.get("dimension_weights") or result.get("weights") or {}
+        feedback_by_dimension = result.get("dimension_feedback") or {}
+        if dimensions:
+            st.markdown("#### Dimension-wise evaluation")
+            for dim, score in dimensions.items():
+                label = str(dim).replace("_", " ").title()
+                weight = weights.get(dim)
+                suffix = f" · Weight: {weight}%" if weight is not None else ""
+                if score is None:
+                    st.write(f"**{label}** — N/A{suffix}")
+                else:
+                    numeric_score = max(0.0, min(100.0, float(score)))
+                    st.write(f"**{label}** — {numeric_score:.1f}/100{suffix}")
+                    st.progress(numeric_score / 100)
+                if feedback_by_dimension.get(dim):
+                    st.caption(str(feedback_by_dimension[dim]))
+
+        for heading, keys in (
+            ("Strengths", ("strengths",)),
+            ("Missing concepts", ("missing_concepts", "missing_concept")),
+            ("Areas to improve", ("improvements", "areas_to_improve")),
+            ("Recommended next steps", ("suggested_next_steps", "next_steps")),
+            ("Evaluation evidence", ("evidence", "evaluation_evidence")),
+        ):
+            values = []
+            for key in keys:
+                candidate = result.get(key)
+                if candidate:
+                    values = candidate if isinstance(candidate, list) else [candidate]
+                    break
+            st.markdown(f"#### {heading}")
+            if values:
+                for value in values:
+                    st.markdown(f"- {value}")
+            else:
+                st.caption("No items recorded for this section.")
+
+        feedback = result.get("feedback") or result.get("personalized_feedback")
+        st.markdown("#### Personalized feedback")
+        if feedback:
+            st.info(str(feedback))
+        else:
+            st.caption("No additional personalized feedback was recorded.")
+
+        # Preserve access to the exact stored evaluation payload for auditing/debugging.
+        with st.expander("View original raw JSON", expanded=False):
+            st.caption("This is the original saved evaluation result, not a reconstructed summary.")
+            st.json(result, expanded=True)
+            st.download_button(
+                "Download raw evaluation JSON",
+                data=json.dumps(result, indent=2, ensure_ascii=False).encode("utf-8"),
+                file_name=f"intervision-evaluation-{row['id']}.json",
+                mime="application/json",
+                key=f"download_raw_json_{row['id']}",
+            )
+
         if len(rows) >= 2:
             st.markdown("#### Compare two attempts")
-            compare_ids = [r['id'] for r in rows]
+            compare_ids = [r["id"] for r in rows]
             left_col, right_col = st.columns(2)
             with left_col:
-                first_id = st.selectbox("Earlier / first attempt", compare_ids, index=min(1, len(compare_ids)-1), key="compare_first")
+                first_id = st.selectbox(
+                    "Earlier / first attempt", compare_ids,
+                    index=min(1, len(compare_ids) - 1), key="compare_first",
+                )
             with right_col:
-                second_id = st.selectbox("Later / second attempt", compare_ids, index=0, key="compare_second")
-            first_row = next(r for r in rows if r['id']==first_id)
-            second_row = next(r for r in rows if r['id']==second_id)
-            first_result = json.loads(first_row['result_json']); second_result = json.loads(second_row['result_json'])
-            delta = float(second_row['overall_score']) - float(first_row['overall_score'])
+                second_id = st.selectbox(
+                    "Later / second attempt", compare_ids,
+                    index=0, key="compare_second",
+                )
+            first_row = next(r for r in rows if r["id"] == first_id)
+            second_row = next(r for r in rows if r["id"] == second_id)
+            first_result = json.loads(first_row["result_json"])
+            second_result = json.loads(second_row["result_json"])
+            delta = float(second_row["overall_score"]) - float(first_row["overall_score"])
             st.metric("Score change (second minus first)", f"{delta:+.1f} points")
-            first_dims=first_result.get('dimensions',{}); second_dims=second_result.get('dimensions',{})
-            compare_data=[]
-            for dim in sorted(set(first_dims)|set(second_dims)):
-                a=first_dims.get(dim); b=second_dims.get(dim)
-                compare_data.append({'Dimension':dim.replace('_',' ').title(),'First':('N/A' if a is None else a),'Second':('N/A' if b is None else b),'Change':('—' if a is None or b is None else round(b-a,1))})
-            if compare_data: st.dataframe(pd.DataFrame(compare_data),use_container_width=True,hide_index=True)
-        report_row={**row,"result":result}
-        st.download_button("Download PDF report",evaluation_pdf(report_row),file_name=f"intervision-{row['id']}.pdf",mime="application/pdf")
-        csv_data=df.to_csv(index=False).encode('utf-8')
-        st.download_button("Export history as CSV",csv_data,file_name="intervision-history.csv",mime="text/csv")
+            first_dims = first_result.get("dimensions", {})
+            second_dims = second_result.get("dimensions", {})
+            compare_data = []
+            for dim in sorted(set(first_dims) | set(second_dims)):
+                a = first_dims.get(dim)
+                b = second_dims.get(dim)
+                compare_data.append({
+                    "Dimension": str(dim).replace("_", " ").title(),
+                    "First": "N/A" if a is None else a,
+                    "Second": "N/A" if b is None else b,
+                    "Change": "—" if a is None or b is None else round(float(b) - float(a), 1),
+                })
+            if compare_data:
+                st.dataframe(pd.DataFrame(compare_data), use_container_width=True, hide_index=True)
+
+        report_row = {**row, "result": result}
+        st.download_button(
+            "Download PDF report", evaluation_pdf(report_row),
+            file_name=f"intervision-{row['id']}.pdf", mime="application/pdf",
+            key=f"download_history_pdf_{row['id']}",
+        )
+        csv_data = df.to_csv(index=False).encode("utf-8")
+        st.download_button(
+            "Export history as CSV", csv_data,
+            file_name="intervision-history.csv", mime="text/csv",
+        )
 
 # ============================================================
 # ANALYTICS
@@ -1491,14 +1630,8 @@ elif st.session_state.page == "account":
 # EXTENDED PLATFORM MODULES
 # ============================================================
 
-elif st.session_state.page == "assessments":
-    from views.assessment_center import render
-    render(current_user)
 elif st.session_state.page == "coding_lab":
     from views.coding_labs import render
-    render(current_user)
-elif st.session_state.page == "interview_studio":
-    from views.interview_studio import render
     render(current_user)
 elif st.session_state.page == "learning_center":
     from views.learning_center import render
@@ -1508,9 +1641,6 @@ elif st.session_state.page == "reports":
     render(current_user)
 elif st.session_state.page == "security":
     from views.security_audit import render
-    render(current_user)
-elif st.session_state.page == "integrations":
-    from views.integrations import render
     render(current_user)
 elif st.session_state.page == "database_backup":
     from views.system_backup import render
