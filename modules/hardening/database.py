@@ -11,7 +11,8 @@ def integrity_check(db_path):
     if not path.exists():
         return {"ok": False, "message": "Database file does not exist."}
     try:
-        with sqlite3.connect(f"file:{path.resolve()}?mode=ro", uri=True, timeout=5) as conn:
+        database_uri = path.resolve().as_uri() + "?mode=ro"
+        with sqlite3.connect(database_uri, uri=True, timeout=5) as conn:
             result = conn.execute("PRAGMA integrity_check").fetchone()[0]
             foreign_key_errors = conn.execute("PRAGMA foreign_key_check").fetchall()
         ok = result == "ok" and not foreign_key_errors

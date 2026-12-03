@@ -1,11 +1,34 @@
 """Token-protected, verified SQLite backup downloads."""
 import hmac
+import time
 from tempfile import TemporaryDirectory
 
 from modules.hardening.database import create_backup
 
 
 MIN_BACKUP_TOKEN_LENGTH = 32
+BACKUP_AUTH_TTL_SECONDS = 600
+
+
+def backup_authorization_expired(authorized_at, *, now=None):
+    """Return True when backup-page authorization is missing or expired."""
+    if isinstance(authorized_at, bool) or not isinstance(
+        authorized_at, (int, float)
+    ):
+        return True
+
+    current_time = time.time() if now is None else now
+
+    if isinstance(current_time, bool) or not isinstance(
+        current_time, (int, float)
+    ):
+        return True
+
+    # Expire if the clock moves backwards as well.
+    if current_time < authorized_at:
+        return True
+
+    return current_time - authorized_at >= BACKUP_AUTH_TTL_SECONDS
 
 
 def token_is_valid(provided_token, expected_token):
@@ -66,3 +89,13 @@ def create_backup_download(db_path):
             raise RuntimeError("The verified backup file is empty.")
 
         return payload, backup_path.name
+
+
+def backup_session_is_complete(payload, filename):
+    """Return True only when a non-empty backup and filename are available."""
+    return (
+        isinstance(payload, bytes)
+        and bool(payload)
+        and isinstance(filename, str)
+        and bool(filename.strip())
+    )
